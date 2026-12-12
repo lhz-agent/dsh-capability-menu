@@ -238,24 +238,14 @@ export function apply(ctx: Context, config: Config = {}): void {
         // risks turning a legitimate call into a wrong one (see issue #10).
         const envelope = envelopeDiagnostic(forwarded, capability.name, definition.parameters)
         if (envelope !== undefined) throw new Error(envelope)
-        const result = typeof ctx.tools.resolve === 'function'
-          ? (await ctx.tools.execute({
-              calls: [{
-                type: 'tool-call', id: ToolCallId(`${exec.callId}:meta:${id}`),
-                name: capability.name, arguments: JSON.stringify(forwarded),
-              }],
-              signal: exec.signal,
-              agent: exec.agent,
-            })).results[0]?.result
-          : await (ctx.tools as unknown as {
-              execute(input: {
-                callId: ReturnType<typeof ToolCallId>; name: string; arguments: Record<string, unknown>;
-                signal: AbortSignal; parent: typeof exec.token; agent: typeof exec.agent;
-              }): Promise<{ isError: boolean; content: readonly { type: string; text?: string }[] }>
-            }).execute({
-              callId: ToolCallId(`${exec.callId}:meta:${id}`), name: capability.name,
-              arguments: forwarded, signal: exec.signal, parent: exec.token, agent: exec.agent,
-            })
+        const result = (await ctx.tools.execute({
+          calls: [{
+            type: 'tool-call', id: ToolCallId(`${exec.callId}:meta:${id}`),
+            name: capability.name, arguments: JSON.stringify(forwarded),
+          }],
+          signal: exec.signal,
+          agent: exec.agent,
+        })).results[0]?.result
         if (result === undefined) throw new Error(`meta_invoke: ${capability.name} returned no result`)
         if (result.isError) {
           const message = result.content.map(block => block.type === 'text' ? block.text : `[${block.type} content]`).join('\n')

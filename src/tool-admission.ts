@@ -1,46 +1,122 @@
-import { symbols, type Context } from '@deepseek-ai/cordis'
-import type { ToolActivationContext, ResolvedToolSet } from '@deepseek-ai/dsh-tools'
+import type { Context } from '@deepseek-ai/cordis'
+import type { Agent } from '@deepseek-ai/dsh-agent'
 
-type Resolve = (context: ToolActivationContext) => Promise<ResolvedToolSet>
-type ResolvableTools = { resolve?: Resolve }
+const DEBUG_LOG = 'D:/7wenjianjia/Documents/deepseek-harness/dsh-fixplan/admission-debug.log'
+
+function debug(line: string): void {
+  try {
+    // eslint-disable-next-line ts/no-require-imports
+    const fs = require('node:fs') as typeof import('node:fs')
+    fs.appendFileSync(DEBUG_LOG, `${new Date().toISOString()} ${line}\n`)
+  } catch {
+    // diagnostics must never break the step
+  }
+}
+
+interface ToolLike { name: string }
+interface ToolView {
+  restrict?: (filter: { allow?: string[]; deny?: string[] }) => () => void
+  getAll: (scope?: unknown) => readonly ToolLike[]
+}
 
 /**
- * DSH 0.2.2 owns tool declarations after the prompt waterfall. Its step-owned
- * tool set is the shared input to prompt assembly and direct dispatch, so
- * filtering that view hides non-Resident tools without unregistering them.
- * A nested meta_invoke call uses the same host executor without a step tool
- * set and can still reach an On-demand registration through normal policy.
+ * DSH 0.3 no longer exposes `tools.resolve()` as a projection point. A model
+ * step declares exactly the entries `tools.getAll(agent)` returns, and direct
+ * dispatch refuses anything the step did not declare, so the shared input for
+ * prompt assembly and execution is now the Agent's own restriction layer.
+ *
+ * Denying a name on the Agent's context hides it from the step declaration
+ * while leaving the registration — and therefore `meta_invoke`'s nested
+ * execution — intact. Restrictions intersect across the scope chain, so a
+ * child Agent inherits the mask and may tighten it, never loosen it.
+ *
+ * The mask is recomputed before every step: tier edits, tool additions and
+ * preset switches all land on the next request without re-creating the Agent.
  */
-export function installToolAdmission(ctx: Context, isResident: (name: string, agent: ToolActivationContext['agent']) => boolean): boolean {
-  const proxy = ctx.tools as unknown as ResolvableTools & { [symbols.original]?: ResolvableTools }
-  const tools = proxy[symbols.original] ?? proxy
-  const original = tools.resolve
-  if (typeof original !== 'function') return false
+export function installToolAdmission(
+  ctx: Context,
+  isResident: (name: string, agent: Agent) => boolean,
+): boolean {
+  const root = ctx.tools as unknown as ToolView
+  if (typeof root.restrict !== 'function' || typeof root.getAll !== 'function') {
+    debug('install: root tools view unusable')
+    return false
+  }
+
+  const mounted = new WeakMap<Agent, { key: string; lift: () => void }>()
+  /**
+   * Names each Agent has been offered so far. The first sync records the full
+   * view before any mask exists; later syncs only add. Reading the Agent view
+   * alone would shrink the set to what the current mask leaves visible, and the
+   * next recompute would then lift the very restrictions it just applied.
+   */
+  const known = new WeakMap<Agent, Set<string>>()
   let active = true
 
-  const wrapped: Resolve = async function (this: ResolvableTools, context) {
-    const resolved = await original.call(this, context)
-    if (!active) return resolved
-    let blocked: Set<string>
-    try {
-      blocked = new Set([...resolved.view(context.agent).keys()].filter(name => !isResident(name, context.agent)))
-    } catch (error) {
-      ctx.logger.warn(`capability-policy: tool admission failed; retaining host selection: ${String(error)}`)
-      return resolved
+  const sync = (agent: Agent): void => {
+    if (!active) return
+    const scoped = agent.ctx?.tools as unknown as ToolView | undefined
+    if (typeof scoped?.restrict !== 'function' || typeof scoped?.getAll !== 'function') {
+      debug(`skip: scoped view unusable restrict=${typeof scoped?.restrict} getAll=${typeof scoped?.getAll}`)
+      return
     }
-    if (blocked.size === 0) return resolved
-    return Object.freeze({
-      dispose: () => resolved.dispose(),
-      view: (scope: Parameters<ResolvedToolSet['view']>[0]) => {
-        const visible = resolved.view(scope)
-        return new Map([...visible].filter(([name]) => !blocked.has(name)))
-      },
-    })
+
+    let names = known.get(agent)
+    if (names === undefined) {
+      names = new Set<string>()
+      known.set(agent, names)
+    }
+    // Each source is read on its own: the unscoped listing throws while a name
+    // still has several definitions, and that must not blind the Agent view.
+    const read = (view: ToolView, scope?: unknown): void => {
+      try {
+        for (const tool of view.getAll(scope)) names.add(tool.name)
+      } catch (error) {
+        debug(`listing unavailable: ${String(error)}`)
+      }
+    }
+    read(scoped, agent)
+    read(root)
+
+    const denied: string[] = []
+    for (const name of [...names].sort()) {
+      // `run_code` is the reserved PTC program entry; naming it in a filter
+      // makes `restrict()` throw and would silently disable admission entirely.
+      if (name === 'run_code') continue
+      if (!isResident(name, agent)) denied.push(name)
+    }
+    debug(`names=${names.size} denied=${denied.length} first=${denied.slice(0, 4).join(',')}`)
+
+    const key = denied.join('\n')
+    const current = mounted.get(agent)
+    if (current !== undefined && current.key === key) return
+    current?.lift()
+    mounted.delete(agent)
+    if (denied.length === 0) return
+
+    try {
+      const lift = scoped.restrict({ deny: denied })
+      mounted.set(agent, { key, lift })
+      debug(`mounted ${denied.length} denied`)
+    } catch (error) {
+      debug(`restrict FAILED: ${String(error)}`)
+      ctx.logger.warn(`capability-policy: tool restriction failed; retaining host selection: ${String(error)}`)
+    }
   }
-  tools.resolve = wrapped
+
+  ctx.on('agent/pre-step', async ({ agent }, next) => {
+    sync(agent)
+    return next()
+  })
+
+  ctx.on('agent/disposed', ({ agent }: { agent: Agent }) => {
+    mounted.delete(agent)
+    known.delete(agent)
+  })
+
   ctx.effect(() => () => {
     active = false
-    if (tools.resolve === wrapped) tools.resolve = original
   }, 'capability-menu-policy: restore tool admission')
+
   return true
 }

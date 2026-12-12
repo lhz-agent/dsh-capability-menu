@@ -495,7 +495,7 @@ describe('capability-menu-policy plugin', () => {
 
     const assembly = await assembleForStep(ctx)
     const pointer = assembly.sections.find(section => section.name === 'capability-menu-catalog')
-    expect(pointer).toBeDefined()
+    expect(pointer).toMatchObject({ order: 10000 })
     expect(pointer?.text).toContain('meta_search({query})')
     expect(pointer?.text).not.toContain('YAML')
   })

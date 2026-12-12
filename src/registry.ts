@@ -13,6 +13,7 @@ import { isModelInvocable, type SkillSummary } from '@deepseek-ai/dsh-skill'
 import { readFile, readdir, realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
+import { listVisibleTools } from './tool-list.ts'
 import { BUILT_IN_SERVER, MCP_ID_PREFIX } from './constants.ts'
 import { migrateLegacySearchState, readMenuState, writeSearchState } from './policy-state.ts'
 
@@ -569,7 +570,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   const rebuildTools = async (): Promise<void> => {
     const epoch = ++toolIndexEpoch
     const nextToolRecords = new Map<string, CapabilityRecord>()
-    for (const schema of ctx.tools.schemas()) indexToolSchema(nextToolRecords, schema)
+    for (const schema of listVisibleTools(ctx.tools)) indexToolSchema(nextToolRecords, schema)
 
     const agentPresets = (ctx.get as (key: string) => unknown)('agentPresets') as AgentPresetScopes | undefined
     if (agentPresets !== undefined) {
@@ -584,7 +585,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
         if (preset.broken !== undefined) continue
         try {
           await withAgentPresetScope(agentPresets, preset.id, scope => {
-            for (const schema of ctx.tools.schemas(scope)) indexToolSchema(nextToolRecords, schema)
+            for (const schema of listVisibleTools(ctx.tools, scope)) indexToolSchema(nextToolRecords, schema)
           })
         } catch (error) {
           ctx.logger.warn(`meta-registry: preset "${preset.id}" tool scope unavailable: ${String(error)}`)
@@ -596,7 +597,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       observedAgents = agents
       for (const agent of agents.list()) {
         try {
-          for (const schema of ctx.tools.schemas(agent)) indexToolSchema(nextToolRecords, schema)
+          for (const schema of listVisibleTools(ctx.tools, agent)) indexToolSchema(nextToolRecords, schema)
         } catch (error) {
           ctx.logger.warn(`meta-registry: agent "${agent.id}" tool scope unavailable: ${String(error)}`)
         }

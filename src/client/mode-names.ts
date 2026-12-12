@@ -1,4 +1,5 @@
-import { presetDisplayText, type BuiltInPresetCopyKey, type PresetDisplaySource } from '@deepseek-ai/dsh-agent-preset-registry/display'
+import { presetDisplayText } from '@deepseek-ai/dsh-agent-preset-registry/display'
+import type { BuiltInPresetCopyKey, PresetDisplaySource } from '@deepseek-ai/dsh-agent-preset-registry/types'
 
 /** Read-only host names. Policy identity always remains the original preset id. */
 export class ModeNames {

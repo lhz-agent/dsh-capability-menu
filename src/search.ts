@@ -9,6 +9,7 @@ import z from '@deepseek-ai/schemastery'
 import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import { defineTool } from '@deepseek-ai/dsh-tools'
+import { listVisibleTools } from './tool-list.ts'
 import type { CapabilityDetail, CapabilitySummary } from './registry.ts'
 
 export const name = 'capability-menu-search'
@@ -129,7 +130,7 @@ export function apply(ctx: Context, config: Config = {}): void {
       }
       const allowedIds = new Set<string>()
       const scopedDescriptions = new Map<string, string>()
-      for (const schema of ctx.tools.schemas(scope)) { allowedIds.add(`tool:${schema.name}`); scopedDescriptions.set(`tool:${schema.name}`, schema.description) }
+      for (const schema of listVisibleTools(ctx.tools, scope)) { allowedIds.add(`tool:${schema.name}`); scopedDescriptions.set(`tool:${schema.name}`, schema.description) }
       for (const skill of await ctx.skills.list({ scope, cwd: context.cwd })) { allowedIds.add(`skill:${skill.name}`); scopedDescriptions.set(`skill:${skill.name}`, skill.description) }
       // The registry keeps every tier for management. Model search exposes
       // only On-demand capabilities in the current session.

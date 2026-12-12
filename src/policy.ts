@@ -13,6 +13,7 @@ import { installSkillCatalog } from './skill-catalog.ts'
 import { emptyOverrides, presetOf, validateOverrides, type PolicyContext, type PolicyOverrides } from './preset-policy.ts'
 import { serverNameOf, type CapabilityKind } from './registry.ts'
 import { initializeModePolicies, readMenuState, writeModeChoices, writeLegacyGlobalChoices, writeTierState, type ModePolicy, type TierState } from './policy-state.ts'
+import { listVisibleTools } from './tool-list.ts'
 import { installToolAdmission } from './tool-admission.ts'
 import { projectMcpInstructions } from './mcp-instructions.ts'
 import {
@@ -893,7 +894,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     const resolved = await next()
     const projected = projectMcpInstructions(
       projectAssemblyTools(resolved, { ...service, isResidentTool: name => service.isResidentTool(name, context.agent) }),
-      ctx.tools.schemas(context.scope),
+      listVisibleTools(ctx.tools, context.scope),
       name => service.isDisabledTool(name, context.agent),
     )
     const hasOnDemand = ctx.capability.search({ maxResults: Number.MAX_SAFE_INTEGER })
@@ -901,6 +902,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     if (!hasOnDemand) return projected
     const pointer = {
       name: 'capability-menu-catalog',
+      order: 10000,
       text: 'On-demand capabilities are absent from the resident tool list. Use meta_search({query}) to find an id, meta_search({id, kind}) to inspect its full schema, then meta_invoke({id, kind, args}).',
     }
     return { ...projected, sections: [...projected.sections, pointer] }

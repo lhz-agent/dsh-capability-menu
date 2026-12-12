@@ -20,6 +20,7 @@
 ## Table of Contents
 
 - [Capability Overview](#capability-overview)
+- [DSH 0.2.3-alpha.4 compatibility patch](#dsh-023-alpha4-compatibility-patch)
 - [Installation and Uninstallation](#installation-and-uninstallation)
 - [Capability Menu](#capability-menu)
 - [Policy & catalog](#policy--catalog)
@@ -32,6 +33,19 @@
 - Builds a unified capability catalog (`ctx.capability`) for DeepSeek Harness tools (including MCP and built-in tools) and skills.
 - Provides three policy tiers — **Resident / On-demand / Disabled** — to manage capability exposure and invocation.
 - Supplies on-demand capabilities only when needed, reducing the tool definitions sent with each request and saving tokens and context.
+
+## DSH 0.2.3-alpha.4 compatibility patch
+
+This fork patches Capability Menu `0.3.0` for two issues observed with DSH `0.2.3-alpha.4` on Windows.
+
+- Startup failed with `ctx.tools.schemas is not a function`. Tool indexing, on-demand search, the settings panel, and MCP prompt filtering prefer `getAll(scope)` and use `schemas(scope)` on older hosts.
+- Enabling on-demand capabilities could fail a turn with `system/message carries non-JSON-serializable data`. The catalog prompt section now supplies a numeric `order` so DSH can persist the event.
+
+Local checks covered desktop startup, both tool-list APIs, and prompt section serialization. Reinstalling the same version from npm restores the upstream package. To use this patch, select the following GitHub source when installing the plugin in DSH.
+
+```text
+github:xielhz/dsh-capability-menu#fix/dsh-alpha4-compat
+```
 
 ## Installation and Uninstallation
 

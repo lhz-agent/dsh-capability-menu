@@ -1,11 +1,18 @@
-import { type Context } from '@deepseek-ai/cordis';
-import type { ToolActivationContext } from '@deepseek-ai/dsh-tools';
+import type { Context } from '@deepseek-ai/cordis';
+import type { Agent } from '@deepseek-ai/dsh-agent';
 /**
- * DSH 0.2.2 owns tool declarations after the prompt waterfall. Its step-owned
- * tool set is the shared input to prompt assembly and direct dispatch, so
- * filtering that view hides non-Resident tools without unregistering them.
- * A nested meta_invoke call uses the same host executor without a step tool
- * set and can still reach an On-demand registration through normal policy.
+ * DSH 0.3 no longer exposes `tools.resolve()` as a projection point. A model
+ * step declares exactly the entries `tools.getAll(agent)` returns, and direct
+ * dispatch refuses anything the step did not declare, so the shared input for
+ * prompt assembly and execution is now the Agent's own restriction layer.
+ *
+ * Denying a name on the Agent's context hides it from the step declaration
+ * while leaving the registration — and therefore `meta_invoke`'s nested
+ * execution — intact. Restrictions intersect across the scope chain, so a
+ * child Agent inherits the mask and may tighten it, never loosen it.
+ *
+ * The mask is recomputed before every step: tier edits, tool additions and
+ * preset switches all land on the next request without re-creating the Agent.
  */
-export declare function installToolAdmission(ctx: Context, isResident: (name: string, agent: ToolActivationContext['agent']) => boolean): boolean;
+export declare function installToolAdmission(ctx: Context, isResident: (name: string, agent: Agent) => boolean): boolean;
 //# sourceMappingURL=tool-admission.d.ts.map
