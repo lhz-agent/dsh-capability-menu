@@ -72,12 +72,20 @@
         tools:
           resident:
             - bash
+            - pwsh
             - read
             - write
             - edit
             - read_image
             - glob
             - grep
+            # Compression entry points. billion-context asks the model to call
+            # `compress` by name, so a mode that leaves it on-demand never
+            # compresses: the model cannot see the tool it is told to use.
+            - compress
+            - decompress
+            - acp_status
+            - search_context
     # Root entry: loads the package main, which mounts the Typert gateway that
     # exposes ctx.capabilityPolicy to the browser. Makes this package a loader
     # entry itself so @deepseek-ai/dsh-client-modules discovers its `dsh.client`
