@@ -91,13 +91,15 @@ export function installToolAdmission(
     read(root)
 
     const denied: string[] = []
+    const keptSample: string[] = []
     for (const name of [...names].sort()) {
       // `run_code` is the reserved PTC program entry; naming it in a filter
       // makes `restrict()` throw and would silently disable admission entirely.
       if (name === 'run_code') continue
       if (!isResident(name, agent)) denied.push(name)
+      else if (keptSample.length < 6) keptSample.push(name)
     }
-    debug(`names=${names.size} denied=${denied.length} first=${denied.slice(0, 4).join(',')}`)
+    debug(`names=${names.size} denied=${denied.length} first=${denied.slice(0, 4).join(',')} kept=${keptSample.join(',')}`)
 
     const key = denied.join('\n')
     const current = mounted.get(agent)
