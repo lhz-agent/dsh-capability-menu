@@ -20,7 +20,7 @@
 ## Table of Contents
 
 - [Capability Overview](#capability-overview)
-- [DSH 0.2.3-alpha.4 compatibility patch](#dsh-023-alpha4-compatibility-patch)
+- [Compatibility](#compatibility)
 - [Installation and Uninstallation](#installation-and-uninstallation)
 - [Capability Menu](#capability-menu)
 - [Policy & catalog](#policy--catalog)
@@ -34,18 +34,18 @@
 - Provides three policy tiers — **Resident / On-demand / Disabled** — to manage capability exposure and invocation.
 - Supplies on-demand capabilities only when needed, reducing the tool definitions sent with each request and saving tokens and context.
 
-## DSH 0.2.3-alpha.4 compatibility patch
+## Compatibility
 
-This fork patches Capability Menu `0.3.0` for two issues observed with DSH `0.2.3-alpha.4` on Windows.
+This fork moves from Capability Menu `0.3.0` to `0.4.0` and targets DeepSeek Harness `0.3.0-alpha.1`. Whether a plugin is accepted is decided by the manifest's `engines.dsh` alone; `peerDependencies` is only consulted when that field is absent.
+
+The two Windows issues fixed earlier against DSH `0.2.3-alpha.4` remain fixed:
 
 - Startup failed with `ctx.tools.schemas is not a function`. Tool indexing, on-demand search, the settings panel, and MCP prompt filtering prefer `getAll(scope)` and use `schemas(scope)` on older hosts.
 - Enabling on-demand capabilities could fail a turn with `system/message carries non-JSON-serializable data`. The catalog prompt section now supplies a numeric `order` so DSH can persist the event.
 
-Local checks covered desktop startup, both tool-list APIs, and prompt section serialization. Reinstalling the same version from npm restores the upstream package. To use this patch, select the following GitHub source when installing the plugin in DSH.
+Adapting to `0.3.0-alpha.1` is the bulk of this revision. That release removed the `tools.resolve()` projection point, so tool residency is now applied per agent as `restrict({ deny })` on `agent/pre-step`. `compress`, `decompress`, `acp_status`, and `search_context` also have to stay resident: the compression flow relies on the model calling `compress` itself, and a hidden tool never triggers it. The per-change rationale, the traps hit along the way, and the known limits are in the [version change notes](./docs/DSH-v0.3.0-alpha.1-change-notes.md).
 
-```text
-github:xielhz/dsh-capability-menu#fix/dsh-alpha4-compat
-```
+Local checks covered desktop startup, both tool-list APIs, and prompt section serialization. Reinstalling the same version from npm restores the upstream package.
 
 ## Installation and Uninstallation
 

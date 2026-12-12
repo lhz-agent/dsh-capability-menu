@@ -20,7 +20,7 @@
 ## 目录
 
 - [能力总览](#能力总览)
-- [DSH 0.2.3-alpha.4 兼容补丁](#dsh-023-alpha4-兼容补丁)
+- [兼容范围](#兼容范围)
 - [安装与卸载](#安装与卸载)
 - [能力菜单](#能力菜单)
 - [策略与目录](#策略与目录)
@@ -34,18 +34,18 @@
 - 提供**常驻 / 按需 / 禁用**三档策略，管理能力的暴露与调用。
 - 按需能力只在需要时提供给 Agent，减少单次请求携带的工具定义，节省 token 和上下文。
 
-## DSH 0.2.3-alpha.4 兼容补丁
+## 兼容范围
 
-这个 fork 的补丁基于能力菜单 `0.3.0`，修复 Windows 上 DSH `0.2.3-alpha.4` 的两个问题：
+这个 fork 从能力菜单 `0.3.0` 演进到 `0.4.0`，目标是 DeepSeek Harness `0.3.0-alpha.1`。版本要求的判断依据是清单里的 `engines.dsh`，它单独决定插件是否被接受，`peerDependencies` 只在缺少该字段时才检查。
+
+早期在 DSH `0.2.3-alpha.4` 上修的两个 Windows 问题仍然保留：
 
 - 启动时出现 `ctx.tools.schemas is not a function`。工具索引、按需搜索、设置页和 MCP 提示筛选优先使用 `getAll(scope)`，旧宿主继续使用 `schemas(scope)`。
 - 启用按需能力后出现 `system/message carries non-JSON-serializable data`。能力目录的提示段现在带有明确的数字 `order`，可写入会话事件。
 
-本地验证覆盖了桌面启动、工具列表的新旧接口和提示段的序列化。通过 npm 重新安装同版本会恢复官方发布包。使用 DSH 的插件安装入口时，可选择以下 GitHub 来源。
+针对 `0.3.0-alpha.1` 的适配是本轮主要改动：0.3 取消了 `tools.resolve()` 这个投影点，工具驻留改为在 `agent/pre-step` 上对一个 Agent 施加 `restrict({ deny })`；同时 `compress`、`decompress`、`acp_status`、`search_context` 需要保持常驻，否则依赖模型主动调用 `compress` 的压缩机制会失效。逐条说明、踩过的坑和已知限制见[版本变化文档](./docs/DSH-v0.3.0-alpha.1-change-notes.md)。
 
-```text
-github:xielhz/dsh-capability-menu#fix/dsh-alpha4-compat
-```
+本地验证覆盖了桌面启动、工具列表的新旧接口和提示段的序列化。通过 npm 重新安装同版本会恢复官方发布包。
 
 ## 安装与卸载
 
