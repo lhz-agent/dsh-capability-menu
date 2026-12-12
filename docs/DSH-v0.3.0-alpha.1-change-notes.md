@@ -68,6 +68,16 @@
 
 `skills.resident` 置空、`skills.on-demand` 设为 `*` 之后，启动时注入的 `available_skills` 目录不再出现，只保留一句指向 `meta_search` / `meta_invoke` 的提示。
 
+## 版本声明：`engines.dsh` 是唯一的闸门
+
+宿主在 `dsh-app-boot/lib/index.js` 第 7990–8010 行判断插件是否兼容。规则是：**只要清单里有 `engines.dsh`，就由它单独决定，`peerDependencies` 整段不再检查**；只有缺了 `engines.dsh` 时，才会逐个核对 `@deepseek-ai/dsh` 与 `@deepseek-ai/dsh-*` 这些 peer。
+
+因此本仓库把 `engines.dsh` 声明为 `^0.3.0-alpha.1`。宿主的 `satisfies()`（同文件第 7987–7988 行）带 `includePrerelease: true`，所以这个范围覆盖 `0.3.0-alpha.1` 本身、`0.3.0-alpha.2`、`0.3.0` 乃至 `0.3.1-alpha.1`，到 `0.4.0` 为止。
+
+一个要留意的陷阱：`engines.dsh` 同时也在**保护**这 18 条 peer 声明。实际安装的 `@deepseek-ai/cordis` 是 `4.2.0-alpha.4`，不满足声明的 `^4.0.2`；asar 内的 `schemastery` 是 `3.20.0-alpha.4`，也不满足 `^3.18.4`。这两条现在被跳过，只是因为 `engines.dsh` 存在。**删掉 `engines.dsh` 会让 peer 检查变成致命项**，插件随即被拒。
+
+不兼容的后果不是警告而是拒绝加载：打包层会直接抛错并把整个 bundle 跳过（第 9618–9619 行），单条目预检也会把该行置为 `disabled`（第 10114–10131 行）。
+
 ## 与 billion-context 共存
 
 billion-context 的压缩依赖模型主动调用 `compress`，而它的提醒语是直接给出工具名。如果把 `compress`、`decompress`、`acp_status`、`search_context` 一律设为按需，模型看不到工具就不会触发压缩，表现为"上下文很长但一直没有压缩"。这四个工具需要留在 `tools.resident` 里。
