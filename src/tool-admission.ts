@@ -1,5 +1,8 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
+import { appendFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 /**
  * Where the admission layer records what it did. Diagnostic only: the file is
@@ -7,27 +10,15 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
  * sits in the system temp directory. Nothing here is load-bearing — a failed
  * write must never break a step.
  */
-function debugPath(): string | undefined {
-  const override = typeof process === 'undefined' ? undefined : process.env.DSH_CAPABILITY_MENU_DEBUG_LOG
+function debugPath(): string {
+  const override = process.env.DSH_CAPABILITY_MENU_DEBUG_LOG
   if (override !== undefined && override !== '') return override
-  try {
-    // eslint-disable-next-line ts/no-require-imports
-    const os = require('node:os') as typeof import('node:os')
-    // eslint-disable-next-line ts/no-require-imports
-    const path = require('node:path') as typeof import('node:path')
-    return path.join(os.tmpdir(), 'dsh-capability-menu-admission.log')
-  } catch {
-    return undefined
-  }
+  return join(tmpdir(), 'dsh-capability-menu-admission.log')
 }
 
 function debug(line: string): void {
-  const target = debugPath()
-  if (target === undefined) return
   try {
-    // eslint-disable-next-line ts/no-require-imports
-    const fs = require('node:fs') as typeof import('node:fs')
-    fs.appendFileSync(target, `${new Date().toISOString()} ${line}\n`)
+    appendFileSync(debugPath(), `${new Date().toISOString()} ${line}\n`)
   } catch {
     // diagnostics must never break the step
   }
@@ -58,6 +49,7 @@ export function installToolAdmission(
   isResident: (name: string, agent: Agent) => boolean,
 ): boolean {
   const root = ctx.tools as unknown as ToolView
+  debug(`install: entry restrict=${typeof root?.restrict} getAll=${typeof root?.getAll}`)
   if (typeof root.restrict !== 'function' || typeof root.getAll !== 'function') {
     debug('install: root tools view unusable')
     return false
