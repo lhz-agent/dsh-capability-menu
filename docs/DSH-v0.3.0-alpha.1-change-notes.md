@@ -64,6 +64,8 @@
 - **未限定范围的 `getAll()` 可能抛错。** 同名工具还有多份定义时它会抛。两个列举来源要分别读，一个失败不能连累另一个，否则同样会静默跳过。
 - **工具名集合只能增不能减。** 每次都从 `agent.ctx` 读当前可见集合的话，第二次同步会读到被自己挡掉的结果，然后把刚挂上的限制又卸掉。
 
+准入层会把每次同步的结果写入诊断日志，便于确认策略是否真的生效：设置 `DSH_CAPABILITY_MENU_DEBUG_LOG` 可指定路径，不设置时写到系统临时目录下的 `dsh-capability-menu-admission.log`。日志里出现 `mounted N denied` 表示限制已挂上，`restrict FAILED: <原因>` 表示被宿主拒绝，`names=N denied=0` 表示这一轮没有任何工具需要隐藏。写日志失败不会影响步骤执行。
+
 ## 技能目录改为按需
 
 `skills.resident` 置空、`skills.on-demand` 设为 `*` 之后，启动时注入的 `available_skills` 目录不再出现，只保留一句指向 `meta_search` / `meta_invoke` 的提示。

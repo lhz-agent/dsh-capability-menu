@@ -1,13 +1,33 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 
-const DEBUG_LOG = 'D:/7wenjianjia/Documents/deepseek-harness/dsh-fixplan/admission-debug.log'
+/**
+ * Where the admission layer records what it did. Diagnostic only: the file is
+ * appended to when `DSH_CAPABILITY_MENU_DEBUG_LOG` names a path, and otherwise
+ * sits in the system temp directory. Nothing here is load-bearing — a failed
+ * write must never break a step.
+ */
+function debugPath(): string | undefined {
+  const override = typeof process === 'undefined' ? undefined : process.env.DSH_CAPABILITY_MENU_DEBUG_LOG
+  if (override !== undefined && override !== '') return override
+  try {
+    // eslint-disable-next-line ts/no-require-imports
+    const os = require('node:os') as typeof import('node:os')
+    // eslint-disable-next-line ts/no-require-imports
+    const path = require('node:path') as typeof import('node:path')
+    return path.join(os.tmpdir(), 'dsh-capability-menu-admission.log')
+  } catch {
+    return undefined
+  }
+}
 
 function debug(line: string): void {
+  const target = debugPath()
+  if (target === undefined) return
   try {
     // eslint-disable-next-line ts/no-require-imports
     const fs = require('node:fs') as typeof import('node:fs')
-    fs.appendFileSync(DEBUG_LOG, `${new Date().toISOString()} ${line}\n`)
+    fs.appendFileSync(target, `${new Date().toISOString()} ${line}\n`)
   } catch {
     // diagnostics must never break the step
   }
