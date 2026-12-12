@@ -23,7 +23,7 @@
     "bridge": "node scripts/bridge-runtime.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.client.json --noEmit",
     "test": "vitest run",
-    "prepare": "npm run build"
+    "prepare": "tsc -p tsconfig.json && tsdown"
   },
   "exports": {
     ".": {
