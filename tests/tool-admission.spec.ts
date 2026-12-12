@@ -1,5 +1,10 @@
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 import { installToolAdmission } from '../src/tool-admission.ts'
+
+// Keep the module's diagnostics out of the default path: a run of this suite
+// must not leave entries that look like a live session's admission record.
+process.env.DSH_CAPABILITY_MENU_DEBUG_LOG = fileURLToPath(new URL('./.admission-test.log', import.meta.url))
 
 type Handler = (payload: unknown, next: () => Promise<void>) => unknown
 

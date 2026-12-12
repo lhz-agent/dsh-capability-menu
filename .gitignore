@@ -227,3 +227,4 @@ node_modules/
 #   made, but are deliberately not published. Root-anchored on purpose: a
 #   nested docs/ elsewhere in the tree is not this entry's business.
 docs/
+tests/.admission-test.log
