@@ -1,3 +1,10 @@
+// Historical check for the DSH 0.2.2-rc.5 host.
+//
+// It stays for reference only: it mounts `dsh-tool-executor-native`, a package
+// that no longer exists from 0.3 onward, where tool roots come from
+// `dsh-tool-registry-native` / `dsh-tool-registry-ptc` instead. Running it
+// against 0.3.0-alpha.1 therefore fails at the first mount. The 0.3 behaviour
+// it used to guard is covered by `tests/tool-admission.spec.ts`.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
