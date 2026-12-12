@@ -1,6 +1,7 @@
 /** Project native catalogs before commit, reconciling against the visible session surface. */
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
+import { debug } from './debug.ts'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { SessionSeq } from '@deepseek-ai/dsh-session'
 import { escapeText } from '@deepseek-ai/dsh-skill'
@@ -41,7 +42,12 @@ function render(source: Catalog): string {
   ].join('\n')
 }
 export function installSkillCatalog(ctx: Context, resident: (name: string, agent: Agent) => boolean, disabled: (name: string, agent: Agent) => boolean): void {
+  let hits = 0
   ctx.on('agent/pre-step', async ({ agent }, next) => {
+    if (hits < 3) {
+      hits += 1
+      debug(`hook: skill-catalog pre-step fired (${hits})`)
+    }
     const decision = await next()
     if (decision.kind !== 'enter') return decision
     // rc.5 slash invocation bypasses tools/pre-execute; enforce the same deny here.

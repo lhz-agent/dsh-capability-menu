@@ -1,28 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import { appendFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-
-/**
- * Where the admission layer records what it did. Diagnostic only: the file is
- * appended to when `DSH_CAPABILITY_MENU_DEBUG_LOG` names a path, and otherwise
- * sits in the system temp directory. Nothing here is load-bearing — a failed
- * write must never break a step.
- */
-function debugPath(): string {
-  const override = process.env.DSH_CAPABILITY_MENU_DEBUG_LOG
-  if (override !== undefined && override !== '') return override
-  return join(tmpdir(), 'dsh-capability-menu-admission.log')
-}
-
-function debug(line: string): void {
-  try {
-    appendFileSync(debugPath(), `${new Date().toISOString()} ${line}\n`)
-  } catch {
-    // diagnostics must never break the step
-  }
-}
+import { debug } from './debug.ts'
 
 interface ToolLike { name: string }
 interface ToolView {
@@ -64,6 +42,7 @@ export function installToolAdmission(
    */
   const known = new WeakMap<Agent, Set<string>>()
   let active = true
+  let hookHits = 0
 
   const sync = (agent: Agent): void => {
     if (!active) return
@@ -119,6 +98,10 @@ export function installToolAdmission(
   }
 
   ctx.on('agent/pre-step', async ({ agent }, next) => {
+    if (hookHits < 3) {
+      hookHits += 1
+      debug(`hook: admission pre-step fired (${hookHits})`)
+    }
     sync(agent)
     return next()
   })
@@ -127,6 +110,7 @@ export function installToolAdmission(
     mounted.delete(agent)
     known.delete(agent)
   })
+  debug('install: pre-step listener registered')
 
   ctx.effect(() => () => {
     active = false
