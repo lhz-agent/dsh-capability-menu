@@ -63,8 +63,9 @@
 - **过滤器里不能写 `run_code`。** 它是 PTC 的保留程序入口，`restrict()` 碰到会直接抛错；抛出后如果被上层 catch 掉，整条准入会静默失效，表现就是"配了策略但工具一个没少"。
 - **未限定范围的 `getAll()` 可能抛错。** 同名工具还有多份定义时它会抛。两个列举来源要分别读，一个失败不能连累另一个，否则同样会静默跳过。
 - **工具名集合只能增不能减。** 每次都从 `agent.ctx` 读当前可见集合的话，第二次同步会读到被自己挡掉的结果，然后把刚挂上的限制又卸掉。
+- **`agent/pre-step` 太晚，必须挂在 `agent/created`。** 这一步实测踩到过：`dsh-agent-loop/lib/index.js` 的 `preStep()` 里，第 712 行先执行 `ToolStep.capture(this.loopCtx.tools, this)` 抓取声明，第 719 行才派发 `agent/pre-step`。所以在 `pre-step` 里挂限制，永远晚于本次声明捕获——日志显示 `mounted 184 denied` 一切正常，模型侧的工具却一个没少。限制层是持久的，在 `agent/created`（早于首次捕获）挂上才真正改变声明；`pre-step` 里保留一次同步，只用于追补会话中途新注册的工具（效果从下一步开始）。
 
-准入层会把每次同步的结果写入诊断日志，便于确认策略是否真的生效：设置 `DSH_CAPABILITY_MENU_DEBUG_LOG` 可指定路径，不设置时写到系统临时目录下的 `dsh-capability-menu-admission.log`。日志里出现 `mounted N denied` 表示限制已挂上，`restrict FAILED: <原因>` 表示被宿主拒绝，`names=N denied=0` 表示这一轮没有任何工具需要隐藏。写日志失败不会影响步骤执行。
+准入层会把每次同步的结果写入诊断日志，便于确认策略是否真的生效：设置 `DSH_CAPABILITY_MENU_DEBUG_LOG` 可指定路径；**不设置时完全不写**，避免正常使用中无限增长。日志里出现 `mounted N denied` 表示限制已挂上，`restrict FAILED: <原因>` 表示被宿主拒绝，`names=N denied=0` 表示这一轮没有任何工具需要隐藏。写日志失败不会影响步骤执行。
 
 ## 技能目录改为按需
 

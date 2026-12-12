@@ -1,22 +1,23 @@
 import { appendFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 
 /**
- * Where the admission layer records what it did. Diagnostic only: the file is
- * appended to when `DSH_CAPABILITY_MENU_DEBUG_LOG` names a path, and otherwise
- * sits in the system temp directory. Nothing here is load-bearing — a failed
- * write must never break a step.
+ * Admission diagnostics. Opt-in: nothing is written unless
+ * `DSH_CAPABILITY_MENU_DEBUG_LOG` names a target file, so a normal install
+ * never grows a log. Set it (to any path, e.g. a file in the system temp
+ * directory) when a tool or skill fails to be projected where the policy says
+ * it should be, and the admission layer will record every decision.
  */
-export function debugPath(): string {
+export function debugTarget(): string | undefined {
   const override = process.env.DSH_CAPABILITY_MENU_DEBUG_LOG
-  if (override !== undefined && override !== '') return override
-  return join(tmpdir(), 'dsh-capability-menu-admission.log')
+  if (override === undefined || override === '') return undefined
+  return override
 }
 
 export function debug(line: string): void {
+  const target = debugTarget()
+  if (target === undefined) return
   try {
-    appendFileSync(debugPath(), `${new Date().toISOString()} ${line}\n`)
+    appendFileSync(target, `${new Date().toISOString()} ${line}\n`)
   } catch {
     // diagnostics must never break the step
   }
